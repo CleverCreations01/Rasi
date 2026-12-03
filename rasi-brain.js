@@ -225,6 +225,35 @@
     }
 
     const arr=getTasksFor(d);
+    if(type==="reschedule_day"){
+      const plan=Array.isArray(details.tasks)?details.tasks:[];
+      const movable=arr.filter(t=>t.cat!=="college"&&!t.done);
+      if(!movable.length)throw new Error("There are no unfinished personal tasks to reschedule yet.");
+      if(plan.length!==movable.length)throw new Error("The reschedule plan did not include every unfinished task. Nothing was changed.");
+      const seen=new Set(), proposed=[];
+      for(const item of plan){
+        const id=norm(item.taskId);
+        const task=movable.find(t=>String(t.id)===id);
+        if(!task||seen.has(id))throw new Error("The reschedule plan contained a missing or repeated task. Nothing was changed.");
+        seen.add(id);
+        const start=norm(item.start).toUpperCase(),end=norm(item.end).toUpperCase();
+        const a=timeMinutes(start),b=timeMinutes(end);
+        if(!Number.isFinite(a)||!Number.isFinite(b)||b<=a)throw new Error("The reschedule plan contained an invalid time. Nothing was changed.");
+        proposed.push({task,start,end,a,b});
+      }
+      const locked=arr.filter(t=>t.cat==="college");
+      for(let i=0;i<proposed.length;i++){
+        const p=proposed[i];
+        if(locked.some(t=>p.a<timeMinutes(t.e)&&p.b>timeMinutes(t.s)))throw new Error("The proposed plan overlaps a fixed college block. Nothing was changed.");
+        for(let j=i+1;j<proposed.length;j++){
+          const q=proposed[j];
+          if(p.a<q.b&&p.b>q.a)throw new Error("The proposed plan contains overlapping tasks. Nothing was changed.");
+        }
+      }
+      proposed.forEach(p=>{p.task.s=p.start;p.task.e=p.end;});
+      sortTasks(arr);
+      return "Rescheduled all "+proposed.length+" unfinished personal tasks. College and completed tasks were left untouched.";
+    }
     const find=()=>{
       if(details.taskId){
         const byId=arr.find(t=>t.id===details.taskId);
