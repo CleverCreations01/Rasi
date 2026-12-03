@@ -1012,6 +1012,12 @@ function ensureState(){
    Object.keys(state.dateTasks).forEach(k=>{if(Array.isArray(state.dateTasks[k]))state.dateTasks[k]=state.dateTasks[k].filter(t=>t.cat!=='college'&&!t.college);});
    state.noCollegeScheduleV1=true;
  }
+ if(!state.noAutoTasksV1){
+   const starterNames=new Set([...fixedTemplate,...weekendTemplate].map(t=>String(t.n||'').trim()));
+   Object.keys(state.tasks).forEach(k=>{if(Array.isArray(state.tasks[k]))state.tasks[k]=state.tasks[k].filter(t=>!starterNames.has(String(t.n||'').trim()));});
+   Object.keys(state.dateTasks).forEach(k=>{if(Array.isArray(state.dateTasks[k]))state.dateTasks[k]=state.dateTasks[k].filter(t=>!starterNames.has(String(t.n||'').trim()));});
+   state.noAutoTasksV1=true;
+ }
  save();applySkin();
 }
 function applySkin(){
