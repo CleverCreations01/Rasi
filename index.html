@@ -1335,7 +1335,7 @@ render();
 setInterval(()=>{try{updateLiveClock();}catch(err){console.error('RĀSI clock tick error',err);}},1000);
 // No periodic full render. User actions already call render(); the live clock is updated separately.
 </script>
-<script>window.RASI_CONFIG={aiEndpoint:"https://rasi-ai-backend.vercel.app/api/rasi"};</script>
+<script>window.RASI_CONFIG={aiEndpoint:location.hostname.endsWith(".vercel.app")?"/api/rasi":"https://rasi-ai-backend.vercel.app/api/rasi"};</script>
 <script src="./rasi-brain.js?v=7.2"></script>
 </body>
 </html>
