@@ -650,6 +650,32 @@ html.skin-anime-op-dark .op-task-icon{background:#1a1b1d!important;border-color:
   .college-toggle,.primary,.style-row button{transition:none!important}
 }
 </style>
+<style id="rasi-performance-v13">
+/* Mobile performance: preserve layout and colors, remove costly visual effects. */
+@media (max-width: 800px) {
+  html, body { scroll-behavior: auto !important; }
+  *, *::before, *::after {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+  body::before, body::after {
+    animation: none !important;
+    content: none !important;
+  }
+  .nav, .bottom, .panel, .hero, .modal, .chat-thread, .buddy-msg {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+</style>
 </head>
 <body>
 <div id="toast" class="toast"></div><div id="completeToast" class="complete-toast"></div><div id="celebrationLayer" class="petals-layer"></div><div id="confetti" class="confetti"></div>
@@ -1339,10 +1365,10 @@ if('serviceWorker' in navigator) window.addEventListener('load',()=>navigator.se
 try{ensureState();}catch(err){console.error('RĀSI startup error',err);}
 try{updateLiveClock();}catch(err){console.error('RĀSI clock startup error',err);}
 render();
-setInterval(()=>{try{updateLiveClock();}catch(err){console.error('RĀSI clock tick error',err);}},1000);
+setInterval(()=>{try{updateLiveClock();}catch(err){console.error('RĀSI clock tick error',err);}},30000);
 // No periodic full render. User actions already call render(); the live clock is updated separately.
 </script>
 <script>window.RASI_CONFIG={aiEndpoint:location.hostname.endsWith(".vercel.app")?"/api/rasi":"https://rasi-ai-backend.vercel.app/api/rasi"};</script>
-<script src="./rasi-brain.js?v=7.3"></script>
+<script src="./rasi-brain.js?v=7.4"></script>
 </body>
 </html>
