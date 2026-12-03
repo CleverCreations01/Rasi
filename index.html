@@ -928,12 +928,10 @@ const weekendTemplate=[
 ]
 function dayTemplate(d){return ['Sat','Sun'].includes(d)?weekendTemplate:fixedTemplate}
 function collegeTasks(d){return (timetable[d]||[]).map((s,i)=>({id:uid(),s:s[0],e:s[1],n:s[2],cat:'college',info:`${s[3]?s[3]+' • ':''}${s[4]}`,college:true,collegeData:s,done:false,order:i+100}));}
-function buildDayTasks(d){return collegeTasks(d).map((t,i)=>({...t,order:i}));}
+function buildDayTasks(d){return [];}
 
 function defaultState(){
- return {schema:5,appName:DEFAULT_APP_NAME,xp:0,streak:0,completed:{},collegeOn:true,bodyDay:1,bodyMode:'normal',skin:'midnight',opFlavor:'grandline',opCompletionStyle:'random',opIconSet:'strawhats',xpRules:{health:15,study:12,coding:20,pinterest:8,english:10,career:18,knowledge:8,life:5,buffer:2,college:10},reminders:[
-  {id:1,title:'Add your first assignment/deadline',when:'Whenever it is announced',note:'Keep deadlines here, not in the main task list.'}
- ],tasks:{},dateTasks:{},flex:{},chatOpen:false,rasiMemory:[],conversations:[],currentChatId:null,chat:[{who:'nova',text:'I’m RĀSI. Tell me what changed in your life and I’ll reshape the plan around it — without making you babysit the schedule.'}]};
+ return {schema:6,appName:DEFAULT_APP_NAME,xp:0,streak:0,completed:{},collegeOn:false,bodyDay:1,bodyMode:'normal',skin:'midnight',opFlavor:'grandline',opCompletionStyle:'random',opIconSet:'strawhats',xpRules:{health:15,study:12,coding:20,pinterest:8,english:10,career:18,knowledge:8,life:5,buffer:2,college:10},reminders:[],tasks:{},dateTasks:{},flex:{},chatOpen:false,rasiMemory:[],conversations:[],currentChatId:null,chat:[{who:'nova',text:'I’m RĀSI. Tell me what changed in your life and I’ll reshape the plan around it — without making you babysit the schedule.'}]};
 }
 let state=loadSavedState()||defaultState();
 let currentDay=new Date().getDay(); // 0 Sun
@@ -962,7 +960,7 @@ function tasksForDate(dt=new Date()){
  return state.dateTasks[key];
 }
 function collegeEnabledForDate(dt=window.__selectedDate||new Date()){
- return !state.collegeOffDates?.[dateKey(dt)];
+ return false;
 }
 function todayTasks(){
  const dt=window.__selectedDate||new Date();
@@ -991,7 +989,7 @@ function compactLegacyWeekend(){
 function ensureState(){
  if(!state||typeof state!=='object')state=defaultState();
  const oldSchema=Number(state.schema||0);
- if(oldSchema<5){state.schema=5;state.collegeOn=true;state.skin=state.skin||'midnight';}
+ if(oldSchema<6){state.schema=6;state.collegeOn=false;state.skin=state.skin||'midnight';}
  if(!state.tasks||typeof state.tasks!=='object')state.tasks={};if(!state.dateTasks||typeof state.dateTasks!=='object')state.dateTasks={};
  if(!state.reminders)state.reminders=[];
  if(!state.collegeOffDates||typeof state.collegeOffDates!=='object')state.collegeOffDates={};
@@ -999,18 +997,21 @@ function ensureState(){
  if(!state.appName||typeof state.appName!=='string')state.appName=DEFAULT_APP_NAME;
  if(typeof state.xp!=='number')state.xp=0;if(typeof state.streak!=='number')state.streak=0;
  if(typeof state.bodyDay!=='number'||state.bodyDay<1||state.bodyDay>10)state.bodyDay=1;if(!state.bodyMode)state.bodyMode='normal';
- if(typeof state.collegeOn!=='boolean')state.collegeOn=true;if(!state.skin)state.skin='midnight';if(!['sunny','merry','grandline','newworld'].includes(state.opFlavor))state.opFlavor='grandline';if(!['crew','treasure','sea','random'].includes(state.opCompletionStyle))state.opCompletionStyle='random';if(!['strawhats','ships','symbols'].includes(state.opIconSet))state.opIconSet='strawhats';
+ state.collegeOn=false;if(!state.skin)state.skin='midnight';if(!['sunny','merry','grandline','newworld'].includes(state.opFlavor))state.opFlavor='grandline';if(!['crew','treasure','sea','random'].includes(state.opCompletionStyle))state.opCompletionStyle='random';if(!['strawhats','ships','symbols'].includes(state.opIconSet))state.opIconSet='strawhats';
  state.xpRules=state.xpRules||{health:15,study:12,coding:20,pinterest:8,english:10,career:18,knowledge:8,life:5,buffer:2,college:10};
  DAYS.forEach(d=>{
-   if(oldSchema<5){
-     state.tasks[d]=buildDayTasks(d);
-   } else if(!Array.isArray(state.tasks[d])){
+   if(!Array.isArray(state.tasks[d])){
      state.tasks[d]=buildDayTasks(d);
    }
    state.tasks[d].forEach((t,i)=>{if(!t.id)t.id=uid();if(typeof t.order!=='number')t.order=i;if(typeof t.done!=='boolean')t.done=false;if(t.n==='Beginner yoga + mobility'||t.n==='Body progression')t.exercise=true});
    state.tasks[d].sort((a,b)=>minutes(a.s)-minutes(b.s)).forEach((t,i)=>t.order=i);
  });
  compactLegacyWeekend();
+ if(!state.noCollegeScheduleV1){
+   Object.keys(state.tasks).forEach(k=>{if(Array.isArray(state.tasks[k]))state.tasks[k]=state.tasks[k].filter(t=>t.cat!=='college'&&!t.college);});
+   Object.keys(state.dateTasks).forEach(k=>{if(Array.isArray(state.dateTasks[k]))state.dateTasks[k]=state.dateTasks[k].filter(t=>t.cat!=='college'&&!t.college);});
+   state.noCollegeScheduleV1=true;
+ }
  save();applySkin();
 }
 function applySkin(){
