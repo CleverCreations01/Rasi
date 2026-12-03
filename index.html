@@ -674,7 +674,7 @@ html.skin-anime-op-dark .op-task-icon{background:#1a1b1d!important;border-color:
 </section>
 
 <nav class="nav" id="nav">
- <button data-view="today" class="active">Today</button><button data-view="college">College</button><button data-view="week">Week</button><button data-view="skills">Skills</button><button data-view="body">Body</button><button data-view="important">Important</button><button data-view="buddy">RĀSI</button>
+ <button data-view="today" class="active">Today</button><button data-action="add" type="button">＋ Add</button><button data-view="buddy">RĀSI</button><button data-view="important">Important</button>
 </nav>
 
 <main>
@@ -928,12 +928,10 @@ const weekendTemplate=[
 ]
 function dayTemplate(d){return ['Sat','Sun'].includes(d)?weekendTemplate:fixedTemplate}
 function collegeTasks(d){return (timetable[d]||[]).map((s,i)=>({id:uid(),s:s[0],e:s[1],n:s[2],cat:'college',info:`${s[3]?s[3]+' • ':''}${s[4]}`,college:true,collegeData:s,done:false,order:i+100}));}
-function buildDayTasks(d){const base=dayTemplate(d).map((x,i)=>({...x,id:uid(),order:i,done:false}));if(timetable[d]){const col=collegeTasks(d);return [...base.filter(t=>minutes(t.s)<8*60+45),...col,...base.filter(t=>minutes(t.s)>=16*60)].map((t,i)=>({...t,order:i}));}return base;}
+function buildDayTasks(d){return [];}
 
 function defaultState(){
- return {schema:5,appName:DEFAULT_APP_NAME,xp:0,streak:0,completed:{},collegeOn:true,bodyDay:1,bodyMode:'normal',skin:'midnight',opFlavor:'grandline',opCompletionStyle:'random',opIconSet:'strawhats',xpRules:{health:15,study:12,coding:20,pinterest:8,english:10,career:18,knowledge:8,life:5,buffer:2,college:10},reminders:[
-  {id:1,title:'Add your first assignment/deadline',when:'Whenever it is announced',note:'Keep deadlines here, not in the main task list.'}
- ],tasks:{},dateTasks:{},flex:{},chatOpen:false,rasiMemory:[],conversations:[],currentChatId:null,chat:[{who:'nova',text:'I’m RĀSI. Tell me what changed in your life and I’ll reshape the plan around it — without making you babysit the schedule.'}]};
+ return {schema:6,appName:DEFAULT_APP_NAME,xp:0,streak:0,completed:{},collegeOn:false,bodyDay:1,bodyMode:'normal',skin:'midnight',opFlavor:'grandline',opCompletionStyle:'random',opIconSet:'strawhats',xpRules:{health:15,study:12,coding:20,pinterest:8,english:10,career:18,knowledge:8,life:5,buffer:2,college:10},reminders:[],tasks:{},dateTasks:{},flex:{},chatOpen:false,rasiMemory:[],conversations:[],currentChatId:null,chat:[{who:'nova',text:'I’m RĀSI. Tell me what changed in your life and I’ll reshape the plan around it — without making you babysit the schedule.'}]};
 }
 let state=loadSavedState()||defaultState();
 let currentDay=new Date().getDay(); // 0 Sun
@@ -962,7 +960,7 @@ function tasksForDate(dt=new Date()){
  return state.dateTasks[key];
 }
 function collegeEnabledForDate(dt=window.__selectedDate||new Date()){
- return !state.collegeOffDates?.[dateKey(dt)];
+ return false;
 }
 function todayTasks(){
  const dt=window.__selectedDate||new Date();
@@ -991,7 +989,7 @@ function compactLegacyWeekend(){
 function ensureState(){
  if(!state||typeof state!=='object')state=defaultState();
  const oldSchema=Number(state.schema||0);
- if(oldSchema<5){state.schema=5;state.collegeOn=true;state.skin=state.skin||'midnight';}
+ if(oldSchema<6){state.schema=6;state.collegeOn=false;state.skin=state.skin||'midnight';}
  if(!state.tasks||typeof state.tasks!=='object')state.tasks={};if(!state.dateTasks||typeof state.dateTasks!=='object')state.dateTasks={};
  if(!state.reminders)state.reminders=[];
  if(!state.collegeOffDates||typeof state.collegeOffDates!=='object')state.collegeOffDates={};
@@ -999,18 +997,27 @@ function ensureState(){
  if(!state.appName||typeof state.appName!=='string')state.appName=DEFAULT_APP_NAME;
  if(typeof state.xp!=='number')state.xp=0;if(typeof state.streak!=='number')state.streak=0;
  if(typeof state.bodyDay!=='number'||state.bodyDay<1||state.bodyDay>10)state.bodyDay=1;if(!state.bodyMode)state.bodyMode='normal';
- if(typeof state.collegeOn!=='boolean')state.collegeOn=true;if(!state.skin)state.skin='midnight';if(!['sunny','merry','grandline','newworld'].includes(state.opFlavor))state.opFlavor='grandline';if(!['crew','treasure','sea','random'].includes(state.opCompletionStyle))state.opCompletionStyle='random';if(!['strawhats','ships','symbols'].includes(state.opIconSet))state.opIconSet='strawhats';
+ state.collegeOn=false;if(!state.skin)state.skin='midnight';if(!['sunny','merry','grandline','newworld'].includes(state.opFlavor))state.opFlavor='grandline';if(!['crew','treasure','sea','random'].includes(state.opCompletionStyle))state.opCompletionStyle='random';if(!['strawhats','ships','symbols'].includes(state.opIconSet))state.opIconSet='strawhats';
  state.xpRules=state.xpRules||{health:15,study:12,coding:20,pinterest:8,english:10,career:18,knowledge:8,life:5,buffer:2,college:10};
  DAYS.forEach(d=>{
-   if(oldSchema<5){
-     state.tasks[d]=buildDayTasks(d);
-   } else if(!Array.isArray(state.tasks[d])){
+   if(!Array.isArray(state.tasks[d])){
      state.tasks[d]=buildDayTasks(d);
    }
    state.tasks[d].forEach((t,i)=>{if(!t.id)t.id=uid();if(typeof t.order!=='number')t.order=i;if(typeof t.done!=='boolean')t.done=false;if(t.n==='Beginner yoga + mobility'||t.n==='Body progression')t.exercise=true});
    state.tasks[d].sort((a,b)=>minutes(a.s)-minutes(b.s)).forEach((t,i)=>t.order=i);
  });
  compactLegacyWeekend();
+ if(!state.noCollegeScheduleV1){
+   Object.keys(state.tasks).forEach(k=>{if(Array.isArray(state.tasks[k]))state.tasks[k]=state.tasks[k].filter(t=>t.cat!=='college'&&!t.college);});
+   Object.keys(state.dateTasks).forEach(k=>{if(Array.isArray(state.dateTasks[k]))state.dateTasks[k]=state.dateTasks[k].filter(t=>t.cat!=='college'&&!t.college);});
+   state.noCollegeScheduleV1=true;
+ }
+ if(!state.noAutoTasksV1){
+   const starterNames=new Set([...fixedTemplate,...weekendTemplate].map(t=>String(t.n||'').trim()));
+   Object.keys(state.tasks).forEach(k=>{if(Array.isArray(state.tasks[k]))state.tasks[k]=state.tasks[k].filter(t=>!starterNames.has(String(t.n||'').trim()));});
+   Object.keys(state.dateTasks).forEach(k=>{if(Array.isArray(state.dateTasks[k]))state.dateTasks[k]=state.dateTasks[k].filter(t=>!starterNames.has(String(t.n||'').trim()));});
+   state.noAutoTasksV1=true;
+ }
  save();applySkin();
 }
 function applySkin(){
@@ -1299,7 +1306,7 @@ function backupData(){const payload={app:'RĀSI',version:6,exportedAt:new Date()
 function restoreData(e){const file=e.target.files?.[0];if(!file)return;const r=new FileReader();r.onload=()=>{try{const payload=JSON.parse(r.result);if(!payload.state)throw new Error('Invalid backup');state=payload.state;ensureState();render();showToast('Backup restored. Welcome back. ✦')}catch(err){showToast('That backup file is not valid.')}};r.readAsText(file);e.target.value=''}
 
 function showView(v){window.__activeView=v;document.querySelectorAll('.view').forEach(x=>x.classList.remove('active'));document.getElementById('view-'+v).classList.add('active');document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('active',b.dataset.view===v));if(v==='buddy'){state.chatOpen=true;save();}render();window.scrollTo({top:0,behavior:'auto'})}
-document.querySelectorAll('#nav button').forEach(b=>b.addEventListener('click',()=>showView(b.dataset.view)));
+document.querySelectorAll('#nav button').forEach(b=>b.addEventListener('click',()=>{if(b.dataset.action==='add'){openAddTask();return;}if(b.dataset.view)showView(b.dataset.view);}));
 function syncRasiAiEndpointField(){const input=document.getElementById('rasiAiEndpoint');if(input)input.value=localStorage.getItem('rasiAiEndpoint')||'';}
 function openRasiSettings(){try{showView('settings');syncRasiAiEndpointField();}catch(err){console.error('RĀSI settings error',err);showToast('Settings could not open.');}}
 function scrollRasiToLatest(){
@@ -1328,14 +1335,14 @@ window.RASI_RUNTIME={
 let deferredInstall=null;
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredInstall=e;document.getElementById('installBtn')?.classList.add('show')});
 async function installApp(){if(!deferredInstall){showToast('Use browser menu → Add to Home screen');return}deferredInstall.prompt();await deferredInstall.userChoice;deferredInstall=null;document.getElementById('installBtn')?.classList.remove('show')}
-if('serviceWorker' in navigator) window.addEventListener('load',()=>navigator.serviceWorker.register('./sw-v20.js?v=20').catch(()=>{}));
+if('serviceWorker' in navigator) window.addEventListener('load',()=>navigator.serviceWorker.register('./sw-v20.js?v=21').catch(()=>{}));
 try{ensureState();}catch(err){console.error('RĀSI startup error',err);}
 try{updateLiveClock();}catch(err){console.error('RĀSI clock startup error',err);}
 render();
 setInterval(()=>{try{updateLiveClock();}catch(err){console.error('RĀSI clock tick error',err);}},1000);
 // No periodic full render. User actions already call render(); the live clock is updated separately.
 </script>
-<script>window.RASI_CONFIG={aiEndpoint:"https://rasi-ai-backend.vercel.app/api/rasi"};</script>
-<script src="./rasi-brain.js?v=7.0"></script>
+<script>window.RASI_CONFIG={aiEndpoint:location.hostname.endsWith(".vercel.app")?"/api/rasi":"https://rasi-ai-backend.vercel.app/api/rasi"};</script>
+<script src="./rasi-brain.js?v=7.2"></script>
 </body>
 </html>

@@ -2,7 +2,7 @@
 // Keep GEMINI_API_KEY on the server only. Never put it in the Android app or GitHub client code.
 
 const ALLOWED_ORIGIN = process.env.RASI_ALLOWED_ORIGIN || "https://clevercreations01.github.io";
-const MODEL = process.env.RASI_MODEL || "gemini-3.5-flash";
+const MODEL = process.env.RASI_MODEL || "gemini-2.5-flash";
 
 const schema = {
   type: "object",
@@ -13,11 +13,12 @@ const schema = {
       properties: {
         type: {
           type: "string",
-          enum: ["none","add_task","delete_task","edit_task","move_task","reschedule_task","complete_task","reorder_task","toggle_college","set_college"]
+          enum: ["none","add_task","delete_task","edit_task","move_task","reschedule_task","reschedule_day","complete_task","reorder_task","toggle_college","set_college"]
         },
         details: {
           type: "object",
           properties: {
+            tasks: { type: "array", items: { type: "object", properties: { taskId: { type: "string" }, start: { type: "string" }, end: { type: "string" } }, required: ["taskId","start","end"] } },
             name: { type: "string" },
             taskName: { type: "string" },
             taskId: { type: "string" },
@@ -75,6 +76,7 @@ function systemPrompt() {
     "- For add_task, details must include name, start, end, category, date, and optional info.",
     "- For delete_task/edit_task/move_task/reschedule_task/complete_task/reorder_task, include date and taskId or an exact task name.",
     "- For move/reschedule, preserve the existing task duration when only a new start time is supplied.",
+    "- For reschedule_day, return every unfinished non-college task from the supplied schedule exactly once, using its exact taskId and new start/end times. Never include or move college tasks or completed tasks. Keep task durations, avoid overlaps with college and other tasks, and do not invent or delete tasks.",
     "- For college changes, use toggle_college or set_college with date and enabled.",
     "- Prefer taskId when it is supplied.",
     "",
@@ -113,27 +115,32 @@ module.exports = async function handler(req, res) {
       current_message: currentMessage
     });
 
-    const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(MODEL) + ":generateContent", {
-      method: "POST",
-      headers: {
-        "x-goog-api-key": process.env.GEMINI_API_KEY,
-        "Content-Type": "application/json"
-      },
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: systemPrompt() }] },
-        contents: [{ role: "user", parts: [{ text: userInput }] }],
-        generationConfig: {
-          maxOutputTokens: 900,
-          responseMimeType: "application/json",
-          responseSchema: schema
-        }
-      })
-    });
-
-    const data = await r.json();
-    if (!r.ok) {
-      console.error("Gemini error", data);
-      return res.status(502).json({error:"AI provider request failed"});
+    let r, data;
+    const models = Array.from(new Set([MODEL, "gemini-2.5-flash-lite"]));
+    for (const model of models) {
+      r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(model) + ":generateContent", {
+        method: "POST",
+        headers: {
+          "x-goog-api-key": process.env.GEMINI_API_KEY,
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: systemPrompt() }] },
+          contents: [{ role: "user", parts: [{ text: userInput }] }],
+          generationConfig: {
+            maxOutputTokens: 1200,
+            responseMimeType: "application/json",
+            responseSchema: schema
+          }
+        })
+      });
+      try { data = await r.json(); } catch (_) { data = {}; }
+      if (r.ok) break;
+      console.error("Gemini model failed", model, r.status, data?.error?.status || data?.error?.message || "");
+      if (![429, 500, 502, 503, 504].includes(r.status)) break;
+    }
+    if (!r?.ok) {
+      return res.status(502).json({error:"RĀSI AI is temporarily unavailable. Please try again shortly."});
     }
 
     const outputText = data.candidates?.[0]?.content?.parts?.map(p => p.text || "").join("").trim();

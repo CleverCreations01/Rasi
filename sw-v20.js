@@ -1,5 +1,5 @@
-const CACHE_NAME="rasi-v20-stable";
-const CORE=["./","./index.html","./manifest.json","./rasi-brain.js?v=7.1"];
+const CACHE_NAME="rasi-v21-stable";
+const CORE=["./","./index.html","./manifest.json","./rasi-brain.js?v=7.3"];
 
 self.addEventListener("install",event=>{
   event.waitUntil(caches.open(CACHE_NAME).then(cache=>cache.addAll(CORE)).then(()=>self.skipWaiting()));
