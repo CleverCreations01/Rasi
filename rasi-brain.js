@@ -5,7 +5,7 @@
 (() => {
   "use strict";
 
-  const VERSION = "brain-v7.0-ai-first";
+  const VERSION = "brain-v7.3-ai-first";
   const CONFIG = window.RASI_CONFIG || {};
   function endpoint(){ return CONFIG.aiEndpoint || localStorage.getItem("rasiAiEndpoint") || ""; }
 
@@ -363,7 +363,12 @@
     }catch(err){
       console.error("RĀSI AI request failed",err);
       setTyping(false);
-      showChatError("RĀSI couldn't reach her AI right now. Your message was not used to change the schedule. Check the AI connection and try again.");
+      const reason=norm(err?.message);
+      const safeReason=reason.includes("not configured") ? "Her AI server needs its production connection enabled." :
+        reason.includes("temporarily unavailable") ? "The AI provider is busy right now. Try again in a moment." :
+        reason.includes("Failed to fetch") || reason.includes("NetworkError") ? "The connection to her AI server failed." :
+        "There was a problem reaching her AI server.";
+      showChatError("RĀSI couldn't connect. "+safeReason);
     }
   }
 
