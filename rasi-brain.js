@@ -5,7 +5,7 @@
 (() => {
   "use strict";
 
-  const VERSION = "brain-v7.3-ai-first";
+  const VERSION = "brain-v7.4-ai-first";
   const CONFIG = window.RASI_CONFIG || {};
   function endpoint(){ return CONFIG.aiEndpoint || localStorage.getItem("rasiAiEndpoint") || ""; }
 
@@ -45,14 +45,14 @@
     // Local retrieval only: no extra API call and no change to app state.
     // Search saved conversations on-device and return only the most relevant snippets.
     const s=safeState();
-    const conversations=Array.isArray(s.conversations) ? s.conversations : [];
+    const conversations=Array.isArray(s.conversations) ? s.conversations.slice(-30) : [];
     const qTokens=norm(query).toLowerCase().match(/[a-z0-9']{3,}/g)||[];
     const stop=new Set(["the","and","for","that","this","with","you","are","was","but","have","what","how","can","from","about","just","not","your","they","them","then","than","into","want","need","like","really","when","where","why","who"]);
     const q=new Set(qTokens.filter(t=>!stop.has(t)));
     if(!q.size || !conversations.length) return "";
     const hits=[];
     for(const convo of conversations){
-      const msgs=Array.isArray(convo?.messages) ? convo.messages : [];
+      const msgs=Array.isArray(convo?.messages) ? convo.messages.slice(-80) : [];
       for(let i=0;i<msgs.length;i++){
         const m=msgs[i];
         if(m?.who!=="you") continue;
