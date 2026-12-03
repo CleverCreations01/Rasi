@@ -115,39 +115,92 @@ module.exports = async function handler(req, res) {
       current_message: currentMessage
     });
 
-    let r, data;
+    let r, data, outputText = "";
     const failures = [];
     const models = Array.from(new Set([MODEL, "gemini-3.8-flash", "gemini-3.5-flash"]));
     for (const model of models) {
-      r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(model) + ":generateContent", {
-        method: "POST",
-        headers: {
-          "x-goog-api-key": process.env.GEMINI_API_KEY,
-          "Content-Type": "application/json"
-        },
-        body: JSON.stringify({
-          systemInstruction: { parts: [{ text: systemPrompt() }] },
-          contents: [{ role: "user", parts: [{ text: userInput }] }],
-          generationConfig: {
-            maxOutputTokens: 1200,
-            responseMimeType: "application/json",
-            responseSchema: schema
-          }
-        })
-      });
-      try { data = await r.json(); } catch (_) { data = {}; }
-      if (r.ok) break;
-      const failure = {model, status:r.status, reason:data?.error?.status || "PROVIDER_ERROR"};
-      failures.push(failure);
-      console.error("Gemini model failed", model, failure.status, failure.reason);
-      if (![404, 429, 500, 502, 503, 504].includes(r.status)) break;
-    }
-    if (!r?.ok) {
-      console.error("All Gemini models failed", failures);
-      return res.status(502).json({error:"RĀSI could not reach an available Gemini model. Please try again shortly.", modelFailures:failures});
+      try {
+        r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(model) + ":generateContent", {
+          method: "POST",
+          headers: {
+            "x-goog-api-key": process.env.GEMINI_API_KEY,
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: systemPrompt() }] },
+            contents: [{ role: "user", parts: [{ text: userInput }] }],
+            generationConfig: {
+              maxOutputTokens: 1200,
+              responseMimeType: "application/json",
+              responseSchema: schema
+            }
+          })
+        });
+        try { data = await r.json(); } catch (_) { data = {}; }
+        if (r.ok) {
+          outputText = data.candidates?.[0]?.content?.parts?.map(p => p.text || "").join("").trim() || "";
+          if (outputText) break;
+          failures.push({model, status:r.status, reason:"EMPTY_RESPONSE"});
+          continue;
+        }
+        const failure = {model, status:r.status, reason:data?.error?.status || "PROVIDER_ERROR"};
+        failures.push(failure);
+        console.error("Gemini model failed", model, failure.status, failure.reason);
+        if (![404, 429, 500, 502, 503, 504].includes(r.status)) break;
+      } catch (err) {
+        failures.push({model, status:0, reason:"NETWORK_ERROR"});
+        console.error("Gemini request failed", model, "NETWORK_ERROR");
+      }
     }
 
-    const outputText = data.candidates?.[0]?.content?.parts?.map(p => p.text || "").join("").trim();
+    // Independent provider fallback: only used when Gemini is unavailable.
+    // The key stays in Vercel environment variables and is never sent to the client.
+    if (!outputText && process.env.OPENROUTER_API_KEY) {
+      try {
+        const fallback = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+          method: "POST",
+          headers: {
+            "Authorization": "Bearer " + process.env.OPENROUTER_API_KEY,
+            "Content-Type": "application/json",
+            "HTTP-Referer": "https://clevercreations01.github.io/Rasi/",
+            "X-Title": "RĀSI"
+          },
+          body: JSON.stringify({
+            model: "google/gemini-3.5-flash-lite",
+            messages: [
+              {role:"system", content:systemPrompt()},
+              {role:"user", content:userInput}
+            ],
+            max_tokens: 1200,
+            response_format: {
+              type: "json_schema",
+              json_schema: {name:"rasi_response", strict:true, schema}
+            }
+          })
+        });
+        let fallbackData = {};
+        try { fallbackData = await fallback.json(); } catch (_) {}
+        if (fallback.ok) {
+          const content = fallbackData.choices?.[0]?.message?.content;
+          outputText = typeof content === "string" ? content.trim() :
+            Array.isArray(content) ? content.map(part => part.text || "").join("").trim() : "";
+          if (outputText) console.warn("RĀSI used OpenRouter fallback after Gemini failure");
+          else failures.push({provider:"openrouter", status:fallback.status, reason:"EMPTY_RESPONSE"});
+        } else {
+          failures.push({provider:"openrouter", status:fallback.status, reason:fallbackData?.error?.code || "PROVIDER_ERROR"});
+          console.error("OpenRouter fallback failed", fallback.status, fallbackData?.error?.code || "PROVIDER_ERROR");
+        }
+      } catch (_) {
+        failures.push({provider:"openrouter", status:0, reason:"NETWORK_ERROR"});
+        console.error("OpenRouter fallback request failed", "NETWORK_ERROR");
+      }
+    }
+
+    if (!outputText) {
+      console.error("All RĀSI AI providers failed", failures);
+      return res.status(502).json({error:"RĀSI's AI providers are temporarily unavailable. Please try again shortly.", providerFailures:failures});
+    }
+
     if (!outputText) return res.status(502).json({error:"AI returned no structured response"});
 
     let result;
