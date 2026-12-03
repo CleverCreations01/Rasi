@@ -98,7 +98,7 @@ module.exports = async function handler(req, res) {
   cors(res);
   if (req.method === "OPTIONS") return res.status(204).end();
   if (req.method !== "POST") return res.status(405).json({error:"Method not allowed"});
-  if (!process.env.GEMINI_API_KEY) return res.status(503).json({error:"RĀSI AI server is not configured"});
+  if (!process.env.GEMINI_API_KEY && !process.env.OPENROUTER_API_KEY) return res.status(503).json({error:"RĀSI AI server is not configured"});
 
   try {
     const body = req.body || {};
@@ -172,10 +172,7 @@ module.exports = async function handler(req, res) {
               {role:"user", content:userInput}
             ],
             max_tokens: 1200,
-            response_format: {
-              type: "json_schema",
-              json_schema: {name:"rasi_response", strict:true, schema}
-            }
+            response_format: {type:"json_object"}
           })
         });
         let fallbackData = {};
