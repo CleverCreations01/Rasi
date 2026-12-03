@@ -2,7 +2,7 @@
 // Keep GEMINI_API_KEY on the server only. Never put it in the Android app or GitHub client code.
 
 const ALLOWED_ORIGIN = process.env.RASI_ALLOWED_ORIGIN || "https://clevercreations01.github.io";
-const MODEL = process.env.RASI_MODEL || "gemini-3.5-flash";
+const MODEL = process.env.RASI_MODEL || "gemini-2.5-flash";
 
 const schema = {
   type: "object",
@@ -116,7 +116,7 @@ module.exports = async function handler(req, res) {
     });
 
     let r, data;
-    const models = Array.from(new Set([MODEL, "gemini-2.5-flash", "gemini-2.5-flash-lite"]));
+    const models = Array.from(new Set([MODEL, "gemini-2.5-flash-lite"]));
     for (const model of models) {
       r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(model) + ":generateContent", {
         method: "POST",
