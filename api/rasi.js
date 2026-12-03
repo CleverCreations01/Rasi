@@ -2,7 +2,7 @@
 // Keep GEMINI_API_KEY on the server only. Never put it in the Android app or GitHub client code.
 
 const ALLOWED_ORIGIN = process.env.RASI_ALLOWED_ORIGIN || "https://clevercreations01.github.io";
-const MODEL = process.env.RASI_MODEL || "gemini-2.5-flash";
+const MODEL = process.env.RASI_MODEL || "gemini-3.5-flash-lite";
 
 const schema = {
   type: "object",
@@ -116,7 +116,8 @@ module.exports = async function handler(req, res) {
     });
 
     let r, data;
-    const models = Array.from(new Set([MODEL, "gemini-2.5-flash-lite"]));
+    const failures = [];
+    const models = Array.from(new Set([MODEL, "gemini-3.8-flash", "gemini-3.5-flash"]));
     for (const model of models) {
       r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(model) + ":generateContent", {
         method: "POST",
@@ -136,11 +137,14 @@ module.exports = async function handler(req, res) {
       });
       try { data = await r.json(); } catch (_) { data = {}; }
       if (r.ok) break;
-      console.error("Gemini model failed", model, r.status, data?.error?.status || data?.error?.message || "");
-      if (![429, 500, 502, 503, 504].includes(r.status)) break;
+      const failure = {model, status:r.status, reason:data?.error?.status || "PROVIDER_ERROR"};
+      failures.push(failure);
+      console.error("Gemini model failed", model, failure.status, failure.reason);
+      if (![404, 429, 500, 502, 503, 504].includes(r.status)) break;
     }
     if (!r?.ok) {
-      return res.status(502).json({error:"RĀSI AI is temporarily unavailable. Please try again shortly."});
+      console.error("All Gemini models failed", failures);
+      return res.status(502).json({error:"RĀSI could not reach an available Gemini model. Please try again shortly.", modelFailures:failures});
     }
 
     const outputText = data.candidates?.[0]?.content?.parts?.map(p => p.text || "").join("").trim();
